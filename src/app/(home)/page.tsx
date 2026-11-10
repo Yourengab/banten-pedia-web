@@ -1,0 +1,9 @@
+import HeroSection from "@/components/home/hero/HeroSection";
+
+export default function LandingPage() {
+    return (
+        <main className="min-h-screen bg-white">
+            <HeroSection />
+        </main>
+    );
+}
