@@ -60,7 +60,7 @@ export function KnowledgeCollectionSection() {
     }, []);
 
     return (
-        <section ref={sectionRef} className="bg-white px-3 py-24 md:px-4">
+        <section ref={sectionRef} className="bg-white px-3 pt-24 pb-12 md:px-4 md:pb-16">
             <motion.div
                 className="mx-auto max-w-7xl"
                 initial={{ opacity: 0, y: 40 }}
