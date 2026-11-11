@@ -60,7 +60,10 @@ export function KnowledgeCollectionSection() {
     }, []);
 
     return (
-        <section ref={sectionRef} className="bg-white px-3 pt-24 pb-12 md:px-4 md:pb-16">
+        <section
+            ref={sectionRef}
+            className="bg-white px-3 pt-24 pb-12 md:px-4 md:pb-16"
+        >
             <motion.div
                 className="mx-auto max-w-7xl"
                 initial={{ opacity: 0, y: 40 }}
@@ -72,6 +75,9 @@ export function KnowledgeCollectionSection() {
                 {/* Header */}
                 <div className="mb-12 flex flex-col md:flex-row md:items-end md:justify-between gap-8">
                     <div className="max-w-2xl">
+                        <p className="mb-3 font-outfit text-[13px] font-medium uppercase tracking-[0.14em] text-[#535353]">
+                            EKSPLOR
+                        </p>
                         <h2 className="mb-4 font-nanum-myeongjo text-xl font-bold tracking-tight text-[#2C2C2D] md:text-3xl">
                             Koleksi Pengetahuan
                         </h2>

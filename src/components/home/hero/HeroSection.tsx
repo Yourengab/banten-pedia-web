@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
+import { ArrowRight } from "lucide-react";
 
 export default function HeroSection() {
     const [isVisible, setIsVisible] = useState(false);
@@ -40,9 +42,16 @@ export default function HeroSection() {
     };
 
     return (
-        <section className="flex flex-col items-center justify-center bg-white px-3 pt-24 pb-24 md:px-4 md:pb-16 overflow-hidden">
+        <section className="relative flex flex-col items-center justify-center bg-linear-to-b from-[#FAFAF8] to-white px-3 pt-24 pb-24 md:px-4 md:pb-16 overflow-hidden">
+            {/* Ornamental circles */}
+            <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-[#D9F6B1]/5 blur-3xl" />
+            <div className="absolute -bottom-32 -right-32 h-80 w-80 rounded-full bg-[#D9F6B1]/8 blur-3xl" />
+
+            {/* Decorative grid lines */}
+            <div className="absolute inset-0 bg-[linear-gradient(to_right,#2C2C2D/[0.02]_1px,transparent_1px),linear-gradient(to_bottom,#2C2C2D/[0.02]_1px,transparent_1px)] bg-size:64px_64px pointer-events-none" />
+
             <motion.div
-                className="flex w-full max-w-190 flex-col items-center text-center"
+                className="relative flex w-full max-w-190 flex-col items-center text-center"
                 variants={containerVariants}
                 initial="hidden"
                 animate={isVisible ? "visible" : "hidden"}
@@ -102,13 +111,16 @@ export default function HeroSection() {
 
                 {/* Primary CTA */}
                 <motion.div variants={itemVariants}>
-                    <motion.button
-                        className="rounded-full bg-[#D9F6B1] px-6 py-3 font-outfit text-[13px] font-medium text-[#2C2C2D] transition-all shadow-sm"
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                    >
-                        Saya Ingin Tahu
-                    </motion.button>
+                    <Link href="/explore">
+                        <motion.button
+                            className="inline-flex items-center gap-2 rounded-full bg-[#D9F6B1] px-6 py-3 font-outfit text-[13px] font-medium text-[#2C2C2D] transition-all"
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
+                        >
+                            Saya Ingin Tahu
+                            <ArrowRight className="h-4 w-4" />
+                        </motion.button>
+                    </Link>
                 </motion.div>
             </motion.div>
         </section>

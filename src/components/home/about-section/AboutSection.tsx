@@ -42,6 +42,9 @@ export function AboutSection() {
                 }
                 transition={{ duration: 0.6 }}
             >
+                <p className="mb-3 font-outfit text-[13px] font-medium uppercase tracking-[0.14em] text-[#535353]">
+                    TENTANG
+                </p>
                 <h2 className="mb-4 font-nanum-myeongjo text-3xl font-bold text-[#2C2C2D] md:text-4xl">
                     Siapa & Kenapa
                 </h2>
