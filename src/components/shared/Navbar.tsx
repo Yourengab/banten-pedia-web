@@ -23,18 +23,26 @@ export function Navbar() {
           BantenPedia
         </Link>
 
-        <ul className="hidden items-center gap-8 md:flex">
-          {navLinks.map((link) => (
-            <li key={link.href}>
-              <Link
-                href={link.href}
-                className="font-outfit text-sm text-[#535353] transition-colors hover:text-[#2C2C2D]"
-              >
-                {link.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="hidden items-center gap-4 md:flex">
+          <ul className="flex items-center gap-8">
+            {navLinks.map((link) => (
+              <li key={link.href}>
+                <Link
+                  href={link.href}
+                  className="font-outfit text-sm text-[#535353] transition-colors hover:text-[#2C2C2D]"
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link
+            href="/login"
+            className="font-outfit text-sm border border-[#2C2C2D] text-[#2C2C2D] px-4 py-1.5 rounded-full hover:bg-[#2C2C2D] hover:text-white transition"
+          >
+            Login Admin
+          </Link>
+        </div>
 
         <button
           type="button"

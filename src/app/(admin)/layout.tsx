@@ -1,5 +1,7 @@
-import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { redirect } from 'next/navigation';
+import AdminSidebar from '@/components/shared/AdminSidebar';
+import Link from 'next/link';
 
 export default async function AdminLayout({
   children,
@@ -10,7 +12,7 @@ export default async function AdminLayout({
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect('/admin/login');
+    redirect('/login');
   }
 
   const { data: profile } = await supabase
@@ -21,12 +23,12 @@ export default async function AdminLayout({
 
   if (!profile || profile.status === 'pending' || profile.status === 'rejected') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md w-full bg-white p-8 rounded-lg shadow text-center">
-          <h2 className="text-2xl font-bold text-gray-900">
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFAF8] px-4">
+        <div className="max-w-md w-full bg-white border border-[#EAEAE6] rounded-2xl shadow-sm p-8 text-center">
+          <h2 className="text-2xl font-nanum-myeongjo font-bold text-[#2C2C2D]">
             {profile?.status === 'pending' ? 'Akun Menunggu Persetujuan' : 'Pendaftaran Ditolak'}
           </h2>
-          <p className="mt-4 text-gray-600">
+          <p className="mt-4 font-outfit text-[#535353]">
             {profile?.status === 'pending'
               ? 'Akun Anda sedang menunggu persetujuan admin. Silakan tunggu atau hubungi administrator.'
               : 'Pendaftaran Anda telah ditolak oleh administrator.'}
@@ -34,7 +36,7 @@ export default async function AdminLayout({
           <form action="/auth/signout" method="POST" className="mt-6">
             <button
               type="submit"
-              className="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700"
+              className="w-full py-3 px-4 border border-[#EAEAE6] text-sm font-medium rounded-lg text-[#2C2C2D] bg-white hover:bg-[#FAFAF8] transition font-outfit"
             >
               Logout
             </button>
@@ -44,5 +46,12 @@ export default async function AdminLayout({
     );
   }
 
-  return <>{children}</>;
+  return (
+    <div className="min-h-screen bg-[#FAFAF8] flex">
+      <AdminSidebar />
+      <main className="flex-1 ml-64 p-8">
+        {children}
+      </main>
+    </div>
+  );
 }

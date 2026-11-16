@@ -92,4 +92,5 @@ CREATE POLICY "Public can select relations" ON public.banten_relations FOR SELEC
 CREATE POLICY "Approved admins can modify relations" ON public.banten_relations FOR ALL USING (public.is_approved_admin());
 
 CREATE POLICY "Users can select own profile" ON public.admin_profiles FOR SELECT USING (auth.uid() = id);
+CREATE POLICY "Users can insert own profile" ON public.admin_profiles FOR INSERT WITH CHECK (auth.uid() = id);
 CREATE POLICY "Approved admins can manage profiles" ON public.admin_profiles FOR ALL USING (public.is_approved_admin());

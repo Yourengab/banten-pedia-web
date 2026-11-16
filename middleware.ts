@@ -5,7 +5,7 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname.startsWith('/admin')) {
-    const isLogin = pathname === '/admin/login' || pathname === '/admin/register';
+    const isLogin = pathname === '/login' || pathname === '/register';
     if (isLogin) return NextResponse.next();
     return NextResponse.next();
   }
