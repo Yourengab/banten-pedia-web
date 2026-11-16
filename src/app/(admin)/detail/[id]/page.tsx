@@ -54,7 +54,7 @@ export default function DetailPage() {
       .from('banten_relations')
       .select('id, parent_id, child_id, child:banten_entities!child_id(*)')
       .eq('parent_id', id);
-    setRelations((rels || []) as Relation[]);
+    setRelations((rels || []) as unknown as Relation[]);
   };
 
   const fetchUsedIn = async () => {
@@ -63,7 +63,7 @@ export default function DetailPage() {
       .from('banten_relations')
       .select('id, parent_id, child_id, parent:banten_entities!parent_id(*)')
       .eq('child_id', id);
-    setUsedIn((rels || []) as Relation[]);
+    setUsedIn((rels || []) as unknown as Relation[]);
   };
 
   const searchEntities = async (query: string) => {
