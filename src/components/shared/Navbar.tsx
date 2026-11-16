@@ -73,6 +73,15 @@ export function Navbar() {
                 </Link>
               </li>
             ))}
+            <li className="pt-2 border-t border-[#EAEAE6]">
+              <Link
+                href="/login"
+                className="block rounded-md px-3 py-2 font-outfit text-sm text-[#2C2C2D] font-medium transition-colors hover:bg-[#F3F4EF]"
+                onClick={() => setIsOpen(false)}
+              >
+                Login Admin
+              </Link>
+            </li>
           </ul>
         </div>
       )}

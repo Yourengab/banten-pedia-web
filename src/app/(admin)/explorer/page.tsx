@@ -84,22 +84,22 @@ export default function ExplorerPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto p-8 space-y-8">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
       <div>
-        <h1 className="text-3xl font-nanum-myeongjo font-bold text-[#2C2C2D]">Eksplorasi Hierarki Banten</h1>
+        <h1 className="text-2xl sm:text-3xl font-nanum-myeongjo font-bold text-[#2C2C2D]">Eksplorasi Hierarki Banten</h1>
         <p className="font-outfit text-sm text-[#535353] mt-1">
           Lihat relasi keterkaitan penyusun dan penggunaan entitas secara hierarkis
         </p>
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-white border border-[#EAEAE6] rounded-2xl p-4 shadow-sm">
-        <div className="flex gap-2 w-full md:w-auto overflow-x-auto">
+      <div className="flex flex-col gap-4 bg-white border border-[#EAEAE6] rounded-2xl p-4 shadow-sm">
+        <div className="flex gap-2 w-full overflow-x-auto pb-2">
           {(['all', 'banten', 'komponen', 'bahan'] as EntityType[]).map((t) => (
             <button
               key={t}
               onClick={() => setFilterType(t)}
-              className={`px-4 py-2 rounded-xl text-sm font-outfit font-medium transition capitalize ${
+              className={`px-3 py-2 rounded-xl text-sm font-outfit font-medium transition capitalize whitespace-nowrap ${
                 filterType === t
                   ? 'bg-[#2C2C2D] text-white'
                   : 'bg-[#FAFAF8] text-[#535353] hover:bg-[#EAEAE6]'
@@ -115,7 +115,7 @@ export default function ExplorerPage() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Cari entitas..."
-          className="w-full md:w-64 px-4 py-2 border border-[#EAEAE6] rounded-xl font-outfit text-sm focus:outline-none focus:ring-2 focus:ring-[#2C2C2D]"
+          className="w-full px-4 py-2 border border-[#EAEAE6] rounded-xl font-outfit text-sm focus:outline-none focus:ring-2 focus:ring-[#2C2C2D]"
         />
       </div>
 

@@ -125,22 +125,22 @@ export default function DetailPage() {
       </button>
 
       {/* Header Item */}
-      <div className="bg-white border border-[#EAEAE6] rounded-2xl p-6 flex gap-6">
-        <div className="w-48 h-48 flex-shrink-0 bg-[#FAFAF8] rounded-xl overflow-hidden border border-[#EAEAE6]">
+      <div className="bg-white border border-[#EAEAE6] rounded-2xl p-6 flex flex-col md:flex-row gap-6">
+        <div className="w-full md:w-48 h-64 md:h-48 flex-shrink-0 bg-[#FAFAF8] rounded-xl overflow-hidden border border-[#EAEAE6]">
           {item.image_url ? (
             <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-xs text-[#535353] font-outfit">Tanpa Gambar</div>
           )}
         </div>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 mb-2">
             <span className={`text-xs font-outfit font-medium px-3 py-1 rounded-full ${typeColors[item.type]}`}>
               {typeLabels[item.type]}
             </span>
           </div>
-          <h1 className="text-3xl font-nanum-myeongjo font-bold text-[#2C2C2D] mb-2">{item.name}</h1>
-          <p className="font-outfit text-[#535353] text-lg">{item.description || 'Tidak ada deskripsi.'}</p>
+          <h1 className="text-2xl md:text-3xl font-nanum-myeongjo font-bold text-[#2C2C2D] mb-2 break-words">{item.name}</h1>
+          <p className="font-outfit text-[#535353] text-base md:text-lg break-words leading-relaxed">{item.description || 'Tidak ada deskripsi.'}</p>
         </div>
       </div>
 
@@ -206,16 +206,16 @@ export default function DetailPage() {
             ) : (
               <div className="space-y-2">
                 {relations.map(rel => (
-                  <div key={rel.id} className="flex items-center justify-between p-4 bg-[#FAFAF8] border border-[#EAEAE6] rounded-xl">
-                    <div className="flex items-center gap-3">
-                      <span className={`text-xs font-outfit font-medium px-2 py-1 rounded-full ${typeColors[rel.child.type]}`}>
+                  <div key={rel.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-[#FAFAF8] border border-[#EAEAE6] rounded-xl gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className={`flex-shrink-0 text-xs font-outfit font-medium px-2 py-1 rounded-full ${typeColors[rel.child.type]}`}>
                         {typeLabels[rel.child.type]}
                       </span>
-                      <p className="font-outfit text-[#2C2C2D]">{rel.child.name}</p>
+                      <p className="font-outfit text-[#2C2C2D] truncate">{rel.child.name}</p>
                     </div>
                     <button
                       onClick={() => removeRelation(rel.id)}
-                      className="text-red-500 hover:text-red-700 text-sm font-outfit font-medium px-3 py-1 border border-red-200 bg-red-50 rounded-lg hover:bg-red-100 transition"
+                      className="text-red-500 hover:text-red-700 text-sm font-outfit font-medium px-3 py-1 border border-red-200 bg-red-50 rounded-lg hover:bg-red-100 transition w-full sm:w-auto text-center"
                     >
                       Hapus
                     </button>
@@ -241,16 +241,16 @@ export default function DetailPage() {
         ) : (
           <div className="space-y-2">
             {usedIn.map(rel => (
-              <div key={rel.id} className="flex items-center justify-between p-4 bg-[#FAFAF8] border border-[#EAEAE6] rounded-xl">
-                <div className="flex items-center gap-3">
-                  <span className={`text-xs font-outfit font-medium px-2 py-1 rounded-full ${typeColors[rel.parent?.type || 'banten']}`}>
+              <div key={rel.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-[#FAFAF8] border border-[#EAEAE6] rounded-xl gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className={`flex-shrink-0 text-xs font-outfit font-medium px-2 py-1 rounded-full ${typeColors[rel.parent?.type || 'banten']}`}>
                     {rel.parent ? typeLabels[rel.parent.type] : 'Unknown'}
                   </span>
-                  <p className="font-outfit text-[#2C2C2D]">{rel.parent?.name || 'Unknown'}</p>
+                  <p className="font-outfit text-[#2C2C2D] truncate">{rel.parent?.name || 'Unknown'}</p>
                 </div>
                 <button
                   onClick={() => removeRelation(rel.id)}
-                  className="text-red-500 hover:text-red-700 text-sm font-outfit font-medium px-3 py-1 border border-red-200 bg-red-50 rounded-lg hover:bg-red-100 transition flex items-center gap-1"
+                  className="text-red-500 hover:text-red-700 text-sm font-outfit font-medium px-3 py-1 border border-red-200 bg-red-50 rounded-lg hover:bg-red-100 transition w-full sm:w-auto text-center flex items-center justify-center gap-1"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" />
                   Hapus Relasi

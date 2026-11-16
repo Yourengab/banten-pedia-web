@@ -1,7 +1,6 @@
-import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
-import AdminSidebar from '@/components/shared/AdminSidebar';
-import Link from 'next/link';
+import { createClient } from '@/lib/supabase/server';
+import AdminShell from '@/components/shared/AdminShell';
 
 export default async function AdminLayout({
   children,
@@ -46,12 +45,5 @@ export default async function AdminLayout({
     );
   }
 
-  return (
-    <div className="min-h-screen bg-[#FAFAF8] flex">
-      <AdminSidebar />
-      <main className="flex-1 ml-64 p-8">
-        {children}
-      </main>
-    </div>
-  );
+  return <AdminShell>{children}</AdminShell>;
 }
