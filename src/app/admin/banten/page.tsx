@@ -103,7 +103,7 @@ export default function BantenManagementPage() {
       .from('banten_relations')
       .select('id, parent_id, child_id, child:banten_entities!child_id(*)')
       .eq('parent_id', selectedEntity.id);
-    setRelations([{ parent: selectedEntity, children: rels?.map(r => r.child).filter(Boolean) || [] }]);
+    setRelations([{ parent: selectedEntity, children: (rels?.map(r => r.child) as unknown as Entity[]) || [] }]);
   };
 
   const removeRelation = async (childId: string) => {
