@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { bantenData, komponenData, bahanData } from "@/data/catalog";
-import type { CatalogItem, Category } from "@/types";
+import { createClient } from "@/lib/supabase/server";
+import type { Category } from "@/types";
 
 export type ExploreItem = {
   id: string;
@@ -11,20 +11,9 @@ export type ExploreItem = {
   image?: string;
 };
 
-const allItems: CatalogItem[] = [...bantenData, ...komponenData, ...bahanData];
-
-function getFirstLetter(name: string): string {
-  const trimmed = name.trim();
-  if (!trimmed) return "#";
-  const firstChar = trimmed.charAt(0).toUpperCase();
-  if (/[A-Z]/.test(firstChar)) {
-    return firstChar;
-  }
-  return "#";
-}
-
 export async function GET(request: NextRequest) {
   try {
+    const supabase = await createClient();
     const { searchParams } = new URL(request.url);
     
     const categoryParam = searchParams.get("category");
@@ -34,70 +23,69 @@ export async function GET(request: NextRequest) {
     const pageParam = searchParams.get("page");
     const limitParam = searchParams.get("limit");
 
-    let result: CatalogItem[] = [...allItems];
+    const page = pageParam ? Math.max(1, parseInt(pageParam)) : 1;
+    const limit = limitParam ? Math.max(1, parseInt(limitParam)) : 60;
+    const offset = (page - 1) * limit;
 
-    // Filter by category (support multiple categories)
+    let query = supabase
+      .from("banten_entities")
+      .select("*", { count: "exact" });
+
+    // Filter by category
     if (categoryParam && categoryParam.trim() !== "") {
       const categories = categoryParam
         .split(",")
         .map((c) => c.trim())
-        .filter((c): c is Category => c === "banten" || c === "komponen" || c === "bahan");
+        .filter((c) => c === "banten" || c === "komponen" || c === "bahan");
       
       if (categories.length > 0) {
-        result = result.filter((item) => categories.includes(item.category));
+        query = query.in("type", categories);
       }
     }
 
     // Filter by search (name)
     if (searchParam && searchParam.trim() !== "") {
-      const query = searchParam.toLowerCase().trim();
-      result = result.filter((item) =>
-        item.name.toLowerCase().includes(query)
-      );
+      query = query.ilike("name", `%${searchParam.trim()}%`);
     }
 
     // Filter by letter A-Z
     if (letterParam && letterParam.trim() !== "") {
       const letter = letterParam.trim().toUpperCase();
-      result = result.filter((item) => {
-        const firstLetter = getFirstLetter(item.name);
-        if (letter === "#") {
-          return firstLetter === "#";
-        }
-        return firstLetter === letter;
-      });
+      if (letter === "#") {
+        // Items not starting with A-Z
+        query = query.not("name", "ilike", "A%").not("name", "ilike", "B%").not("name", "ilike", "C%").not("name", "ilike", "D%").not("name", "ilike", "E%").not("name", "ilike", "F%").not("name", "ilike", "G%").not("name", "ilike", "H%").not("name", "ilike", "I%").not("name", "ilike", "J%").not("name", "ilike", "K%").not("name", "ilike", "L%").not("name", "ilike", "M%").not("name", "ilike", "N%").not("name", "ilike", "O%").not("name", "ilike", "P%").not("name", "ilike", "Q%").not("name", "ilike", "R%").not("name", "ilike", "S%").not("name", "ilike", "T%").not("name", "ilike", "U%").not("name", "ilike", "V%").not("name", "ilike", "W%").not("name", "ilike", "X%").not("name", "ilike", "Y%").not("name", "ilike", "Z%");
+      } else {
+        query = query.ilike("name", `${letter}%`);
+      }
     }
 
     // Sort
-    if (sortParam === "desc" || sortParam === "name-desc") {
-      result = [...result].sort((a, b) => b.name.localeCompare(a.name));
-    } else if (sortParam === "asc" || sortParam === "name-asc") {
-      result = [...result].sort((a, b) => a.name.localeCompare(b.name));
+    if (sortParam === "name-desc") {
+      query = query.order("name", { ascending: false });
+    } else if (sortParam === "name-asc") {
+      query = query.order("name", { ascending: true });
     } else {
-      // Default sort by createdAt desc (newest)
-      result = [...result].sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
+      query = query.order("created_at", { ascending: false });
     }
 
-    const page = pageParam ? Math.max(1, parseInt(pageParam)) : 1;
-    const limit = limitParam ? Math.max(1, parseInt(limitParam)) : result.length;
-    
-    const total = result.length;
-    const totalPages = Math.ceil(total / limit);
-    const startIndex = (page - 1) * limit;
-    const endIndex = startIndex + limit;
-    const paginatedResult = result.slice(startIndex, endIndex);
+    // Pagination
+    query = query.range(offset, offset + limit - 1);
 
-    const normalizedItems: ExploreItem[] = paginatedResult.map((item) => ({
+    const { data, count, error } = await query;
+
+    if (error) throw error;
+
+    const normalizedItems: ExploreItem[] = (data || []).map((item) => ({
       id: item.id,
       name: item.name,
-      category: item.category,
+      category: item.type as Category,
       slug: item.id,
       description: item.description,
-      image: item.image,
+      image: item.image_url,
     }));
+
+    const total = count || 0;
+    const totalPages = Math.ceil(total / limit);
 
     return NextResponse.json({
       items: normalizedItems,
@@ -111,6 +99,7 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
+    console.error("Explore API Error:", error);
     return NextResponse.json(
       { error: "Failed to fetch explore data" },
       { status: 500 }

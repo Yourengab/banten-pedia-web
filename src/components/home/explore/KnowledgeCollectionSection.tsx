@@ -13,7 +13,7 @@ const collections = [
             "Koleksi bahan yang digunakan dalam penyusunan berbagai Banten Bali.",
         image: "/images/home/explore-1.jpg",
         stat: "200+",
-        href: "/bahan",
+        href: "/explore",
     },
     {
         title: "Komponen",
@@ -22,7 +22,7 @@ const collections = [
             "Koleksi komponen penyusun yang membentuk berbagai jenis Banten Bali.",
         image: "/images/home/explore-2.jpg",
         stat: "150+",
-        href: "/komponen",
+        href: "/explore",
     },
     {
         title: "Banten",
@@ -31,7 +31,7 @@ const collections = [
             "Koleksi berbagai jenis Banten Bali beserta informasi dan wilayah asalnya.",
         image: "/images/home/explore-3.jpg",
         stat: "80+",
-        href: "/banten",
+        href: "/explore",
     },
 ];
 

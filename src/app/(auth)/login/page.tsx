@@ -36,10 +36,10 @@ export default function LoginPage() {
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-[#FAFAF8] py-12 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-md w-full">
+            <div className="max-w-md w-full flex flex-col">
                 <button
                     onClick={() => router.back()}
-                    className="flex items-center gap-2 text-[#535353] hover:text-[#2C2C2D] font-outfit text-sm mb-6 group transition-colors"
+                    className="flex justify-center items-center gap-2 text-[#535353] hover:text-[#2C2C2D] font-outfit text-sm mb-6 group transition-colors"
                 >
                     <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />{" "}
                     Kembali

@@ -1,3 +1,5 @@
+import { ParsedEntity, DisambiguationOption } from "@/utils/entityParser";
+
 export type MessageRole = "user" | "assistant";
 
 export interface Message {
@@ -5,6 +7,10 @@ export interface Message {
   role: MessageRole;
   content: string;
   timestamp: Date;
+  isAmbiguous?: boolean;
+  options?: DisambiguationOption[];
+  entities?: ParsedEntity[];
+  isRefusal?: boolean;
 }
 
 export interface Conversation {

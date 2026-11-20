@@ -9,7 +9,6 @@ import {
   Send, 
   Plus, 
   History, 
-  Copy,
   Bot,
   ChevronLeft
 } from "lucide-react";
@@ -18,10 +17,12 @@ import { Message, Conversation, Suggestion } from "./types";
 import { 
   generateConversationTitle, 
   saveConversations, 
-  loadConversations,
-  generateMockResponse 
+  loadConversations
 } from "./utils";
 import { HistorySidebar } from "./HistorySidebar";
+import { ChatMessage } from "./ChatMessage";
+import { chatService } from "@/lib/chatService";
+import { parseEntityResponse, DisambiguationOption } from "@/utils/entityParser";
 
 const suggestions: Suggestion[] = [
   { id: "1", text: "Apa itu Canang Sari?" },
@@ -45,31 +46,118 @@ export function Chatbot() {
   const isMobile = useMediaQuery({ maxWidth: 640 });
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // Sync sessions from backend
+  const fetchSessionsFromBackend = async () => {
+    try {
+      const sessions = await chatService.getSessions();
+      if (Array.isArray(sessions)) {
+        const formattedSessions: Conversation[] = sessions.map((s: any) => ({
+          id: s.id || s.session_id,
+          title: s.name || s.title || "Percakapan",
+          messages: [],
+          createdAt: s.created_at ? new Date(s.created_at) : new Date(),
+          updatedAt: s.updated_at ? new Date(s.updated_at) : new Date(),
+        }));
+        setConversations(formattedSessions);
+        return formattedSessions;
+      }
+    } catch (err) {
+      console.warn("Backend getSessions failed, fallback to local storage:", err);
+      const loaded = loadConversations();
+      setConversations(loaded);
+      return loaded;
+    }
+  };
+
   // Load conversations on mount
   useEffect(() => {
-    const loaded = loadConversations();
-    setConversations(loaded);
-    if (loaded.length > 0) {
-      setCurrentConversationId(loaded[0].id);
-    }
+    fetchSessionsFromBackend();
   }, []);
 
-  // Save conversations when updated
+  // Save conversations to localStorage as backup
   useEffect(() => {
     if (conversations.length > 0) {
       saveConversations(conversations);
     }
   }, [conversations]);
 
+  // Load message history when selecting conversation
+  useEffect(() => {
+    if (!currentConversationId) {
+      setMessages(initialMessages);
+      return;
+    }
+
+    const loadHistory = async () => {
+      try {
+        const historyData = await chatService.getHistory(currentConversationId);
+        const rawList = Array.isArray(historyData) 
+          ? historyData 
+          : historyData?.messages || historyData?.history || [];
+
+        if (Array.isArray(rawList) && rawList.length > 0) {
+          const loadedMsgs: Message[] = [];
+          rawList.forEach((item: any, idx: number) => {
+            if (item.query || item.response) {
+              if (item.query) {
+                loadedMsgs.push({
+                  id: `user-${idx}`,
+                  role: "user",
+                  content: item.query,
+                  timestamp: item.created_at ? new Date(item.created_at) : new Date(),
+                });
+              }
+              if (item.response) {
+                const parsed = parseEntityResponse(item);
+                loadedMsgs.push({
+                  id: `assistant-${idx}`,
+                  role: "assistant",
+                  content: parsed.cleanContent || item.response,
+                  timestamp: item.created_at ? new Date(item.created_at) : new Date(),
+                  isAmbiguous: parsed.isAmbiguous,
+                  options: parsed.options,
+                  entities: parsed.entities,
+                });
+              }
+            } else {
+              const isAssistant = item.role === "assistant";
+              const parsed = isAssistant ? parseEntityResponse(item) : null;
+              loadedMsgs.push({
+                id: item.id || `msg-${idx}`,
+                role: item.role === "user" ? "user" : "assistant",
+                content: parsed?.cleanContent || item.content || item.message || "",
+                timestamp: item.created_at || item.timestamp ? new Date(item.created_at || item.timestamp) : new Date(),
+                isAmbiguous: parsed?.isAmbiguous,
+                options: parsed?.options,
+                entities: parsed?.entities,
+              });
+            }
+          });
+          setMessages(loadedMsgs);
+        } else {
+          const localConv = conversations.find((c) => c.id === currentConversationId);
+          setMessages(localConv?.messages?.length ? localConv.messages : initialMessages);
+        }
+      } catch (err) {
+        console.warn("Could not load backend history, fallback to local:", err);
+        const localConv = conversations.find((c) => c.id === currentConversationId);
+        setMessages(localConv?.messages?.length ? localConv.messages : initialMessages);
+      }
+    };
+
+    loadHistory();
+  }, [currentConversationId]);
+
   // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [currentConversationId, isTyping]);
+  }, [messages, isTyping]);
 
   // Auto-resize textarea
   useEffect(() => {
@@ -79,47 +167,21 @@ export function Chatbot() {
     }
   }, [inputText]);
 
-  const currentConversation = conversations.find((c) => c.id === currentConversationId);
-  const messages = currentConversation?.messages || initialMessages;
+  const sendQuery = async (queryText: string) => {
+    if (!queryText.trim() || isTyping) return;
 
-  const handleSendMessage = () => {
-    if (!inputText.trim()) return;
+    const isFirstTurn = !currentConversationId;
 
     const newUserMessage: Message = {
       id: Date.now().toString(),
       role: "user",
-      content: inputText.trim(),
+      content: queryText,
       timestamp: new Date(),
     };
 
-    let updatedConversation: Conversation;
-
-    if (!currentConversationId) {
-      // Create new conversation
-      updatedConversation = {
-        id: Date.now().toString(),
-        title: generateConversationTitle([newUserMessage]),
-        messages: [newUserMessage],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-      setConversations((prev) => [updatedConversation, ...prev]);
-      setCurrentConversationId(updatedConversation.id);
-    } else {
-      // Update existing conversation
-      const existingConv = conversations.find((c) => c.id === currentConversationId);
-      if (existingConv) {
-        updatedConversation = {
-          ...existingConv,
-          messages: [...existingConv.messages, newUserMessage],
-          title: existingConv.messages.length === 0 ? generateConversationTitle([newUserMessage]) : existingConv.title,
-          updatedAt: new Date(),
-        };
-        setConversations((prev) =>
-          prev.map((c) => (c.id === currentConversationId ? updatedConversation : c))
-        );
-      }
-    }
+    setMessages((prev) => 
+      prev.length === 1 && prev[0].id === "welcome" ? [newUserMessage] : [...prev, newUserMessage]
+    );
 
     setInputText("");
     if (textareaRef.current) {
@@ -128,24 +190,48 @@ export function Chatbot() {
 
     setIsTyping(true);
 
-    // Simulate AI response
-    setTimeout(() => {
+    try {
+      const response = await chatService.sendMessage(queryText, currentConversationId);
+      console.log("[Chatbot] Raw backend response:", response);
+      const parsed = parseEntityResponse(response);
+      console.log("[Chatbot] Parsed entity & options:", parsed);
+
+      const realSessionId = response.session_id;
+      const responseContent = parsed.cleanContent || "Jawaban telah diterima.";
+
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: generateMockResponse(newUserMessage.content),
+        content: responseContent,
         timestamp: new Date(),
+        isAmbiguous: parsed.isAmbiguous,
+        options: parsed.options,
+        entities: parsed.entities,
+        isRefusal: parsed.isRefusal,
       };
 
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.id === currentConversationId
-            ? { ...c, messages: [...c.messages, assistantMessage], updatedAt: new Date() }
-            : c
-        )
-      );
+      setMessages((prev) => [...prev, assistantMessage]);
+
+      if (isFirstTurn && realSessionId) {
+        setCurrentConversationId(realSessionId);
+        await fetchSessionsFromBackend();
+      }
+    } catch (error: any) {
+      console.error("Chat error:", error);
+      const errText = error?.message || "Gagal mengirim pesan ke server.";
+      alert(errText);
+    } finally {
       setIsTyping(false);
-    }, 1000);
+    }
+  };
+
+  const handleSendMessage = () => {
+    sendQuery(inputText.trim());
+  };
+
+  const handleOptionClick = (option: DisambiguationOption) => {
+    const triggerText = `Detail tentang ${option.label}`;
+    sendQuery(triggerText);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -157,6 +243,7 @@ export function Chatbot() {
 
   const handleNewChat = () => {
     setCurrentConversationId(null);
+    setMessages(initialMessages);
     setShowHistory(false);
   };
 
@@ -165,10 +252,18 @@ export function Chatbot() {
     setShowHistory(false);
   };
 
-  const handleDeleteConversation = (id: string) => {
+  const handleDeleteConversation = async (id: string) => {
+    try {
+      await chatService.deleteSession(id);
+    } catch (error) {
+      console.error("Delete session error:", error);
+      alert("Gagal menghapus sesi dari server.");
+      return;
+    }
     setConversations((prev) => prev.filter((c) => c.id !== id));
     if (currentConversationId === id) {
       setCurrentConversationId(null);
+      setMessages(initialMessages);
     }
   };
 
@@ -349,41 +444,12 @@ export function Chatbot() {
                 ) : (
                   <div className="space-y-4">
                     {messages.map((message) => (
-                      <div
+                      <ChatMessage
                         key={message.id}
-                        className={cn(
-                          "flex w-full max-w-[90%] flex-col",
-                          message.role === "user" ? "ml-auto" : "mr-auto"
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm",
-                            message.role === "user"
-                              ? "bg-[#2C2C2D] text-white"
-                              : "bg-white text-[#2C2C2D] border border-[#EAEAE6]"
-                          )}
-                        >
-                          {message.content}
-                        </div>
-                        <div className="flex justify-end gap-1 mt-1">
-                          {message.role === "assistant" && (
-                            <button
-                              onClick={() => handleCopy(message.content)}
-                              className="text-[10px] text-[#535353]/60 hover:text-[#535353] transition-colors"
-                              title="Salin jawaban"
-                            >
-                              <Copy className="h-3 w-3" />
-                            </button>
-                          )}
-                          <span className="text-[10px] text-[#535353]/40">
-                            {message.timestamp.toLocaleTimeString("id-ID", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </div>
-                      </div>
+                        message={message}
+                        onCopy={handleCopy}
+                        onOptionClick={handleOptionClick}
+                      />
                     ))}
                     
                     {isTyping && (

@@ -1,4 +1,4 @@
-import { Chatbot } from "@/components/ui/chatbot";
+import { ChatbotWrapper } from "@/components/shared/ChatbotWrapper";
 import type { Metadata } from "next";
 import { Outfit } from "next/font/google";
 import { Nanum_Myeongjo } from "next/font/google";
@@ -31,7 +31,7 @@ export default function RootLayout({
     <html lang="en" className={`${outfit.variable} ${nanumMyeongjo.variable}`}>
       <body className="antialiased font-outfit">
         {children}
-        <Chatbot />
+        <ChatbotWrapper />
       </body>
     </html>
   );
