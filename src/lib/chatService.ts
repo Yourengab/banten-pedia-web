@@ -1,3 +1,5 @@
+import { Relation } from "@/utils/entityParser";
+
 const BASE_URL =
     process.env.NEXT_PUBLIC_CHAT_API_URL || "http://localhost:8000";
 
@@ -17,6 +19,7 @@ export interface ChatHistoryMessage {
     response?: string;
     ambiguous?: boolean;
     options?: any[];
+    relations?: Relation[];
     search_performed?: boolean;
     top_score?: number;
     created_at?: string;
@@ -33,12 +36,13 @@ export interface DisambiguationItem {
 
 export interface SendMessageResponse {
     session_id: string;
+    answer?: string;
     response?: string;
     content?: string;
-    answer?: string;
     message?: string;
     ambiguous?: boolean;
     options?: DisambiguationItem[] | string[];
+    relations?: Relation[];
     top_score?: number;
     search_performed?: boolean;
     [key: string]: unknown;

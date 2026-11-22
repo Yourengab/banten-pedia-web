@@ -1,4 +1,4 @@
-import { ParsedEntity, DisambiguationOption } from "@/utils/entityParser";
+import { ParsedEntity, DisambiguationOption, Relation } from "@/utils/entityParser";
 
 export type MessageRole = "user" | "assistant";
 
@@ -10,6 +10,7 @@ export interface Message {
   isAmbiguous?: boolean;
   options?: DisambiguationOption[];
   entities?: ParsedEntity[];
+  relations?: Relation[];
   isRefusal?: boolean;
 }
 

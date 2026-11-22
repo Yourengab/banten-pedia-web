@@ -1,5 +1,14 @@
 import { getEntityRoute } from "./router";
 
+export interface Relation {
+  id: string;
+  name: string;
+  type: 'komponen' | 'bahan' | 'banten';
+  level: number;
+  parent_name?: string;
+  notes?: string;
+}
+
 export interface ParsedEntity {
   id: string;
   type: 'banten' | 'komponen' | 'bahan' | string;
@@ -18,6 +27,7 @@ export interface DisambiguationOption {
 export interface EntityParserResult {
   entities: ParsedEntity[];
   options: DisambiguationOption[];
+  relations: Relation[];
   isAmbiguous: boolean;
   cleanContent: string;
   isRefusal?: boolean;
@@ -54,7 +64,6 @@ export function parseEntitiesFromText(text: string): { entities: ParsedEntity[];
   }
 
   // Regex pattern matching: ID: <uuid/id> | Type: '<type>' (or Type: <type>)
-  // Case-insensitive, captures 'banten', 'komponen', 'bahan', etc.
   const entityRegex = /ID:\s*([a-zA-Z0-9_-]+)\s*\|\s*Type:\s*['"]?([a-zA-Z0-9_-]+)['"]?/gi;
 
   const entities: ParsedEntity[] = [];
@@ -80,34 +89,82 @@ export function parseEntitiesFromText(text: string): { entities: ParsedEntity[];
 }
 
 /**
- * Parses backend chat response for entities, disambiguation options, and guardrail status.
+ * Normalizes relation items from backend
+ */
+function parseRelations(response: any): Relation[] {
+  const rawRelations =
+    response?.relations ||
+    response?.data?.relations ||
+    response?.relasi ||
+    response?.data?.relasi ||
+    [];
+
+  if (!Array.isArray(rawRelations)) return [];
+
+  return rawRelations.map((item: any) => ({
+    id: String(item.id || item.uuid || item.entity_id || ''),
+    name: String(item.name || item.label || item.title || ''),
+    type: (item.type || item.category || 'komponen').toLowerCase() as 'komponen' | 'bahan' | 'banten',
+    level: typeof item.level === 'number' ? item.level : 1,
+    parent_name: item.parent_name || item.parentName || undefined,
+    notes: item.notes || item.description || undefined,
+  })).filter(r => r.id && r.name);
+}
+
+/**
+ * Parses backend chat response for entities, disambiguation options, relations, and guardrail status.
  */
 export function parseEntityResponse(response: any): EntityParserResult {
-  const rawOptions = response?.options || [];
-  const isAmbiguous = Boolean(response?.ambiguous) || (Array.isArray(rawOptions) && rawOptions.length > 0);
+  // Check options from various possible fields from backend response
+  let rawOptions: any[] = [];
+  if (Array.isArray(response?.options)) {
+    rawOptions = response.options;
+  } else if (Array.isArray(response?.data?.options)) {
+    rawOptions = response.data.options;
+  } else if (Array.isArray(response?.disambiguation)) {
+    rawOptions = response.disambiguation;
+  } else if (Array.isArray(response?.data?.disambiguation)) {
+    rawOptions = response.data.disambiguation;
+  } else if (Array.isArray(response?.choices)) {
+    rawOptions = response.choices;
+  } else if (typeof response?.options === 'string') {
+    try {
+      const parsedOpt = JSON.parse(response.options);
+      if (Array.isArray(parsedOpt)) rawOptions = parsedOpt;
+    } catch {}
+  }
 
-  const options: DisambiguationOption[] = Array.isArray(rawOptions)
-    ? rawOptions.map((opt: any) => {
-        if (typeof opt === 'string') {
-          return { label: opt };
-        }
-        const optType = (opt.type || opt.category || '').toLowerCase();
-        const optId = opt.id || opt.uuid || opt.entity_id;
-        return {
-          id: optId,
-          label: opt.label || opt.name || opt.title || 'Pilihan',
-          type: optType,
-          route: optId ? getEntityRoute(optType, optId) : undefined,
-          ...opt,
-        };
-      })
-    : [];
+  const isAmbiguous =
+    Boolean(response?.ambiguous) ||
+    Boolean(response?.is_ambiguous) ||
+    rawOptions.length > 0;
+
+  const options: DisambiguationOption[] = rawOptions.map((opt: any) => {
+    if (typeof opt === 'string') {
+      return { label: opt };
+    }
+    const optType = (opt.type || opt.category || opt.entity_type || '').toLowerCase();
+    const optId = opt.id || opt.uuid || opt.entity_id || opt._id;
+    const optRoute = opt.route || (optId && optType ? getEntityRoute(optType, String(optId)) : undefined);
+    const optLabel = opt.label || opt.name || opt.title || opt.text || (optType ? `${optType}` : 'Pilihan');
+
+    return {
+      id: optId,
+      label: optLabel,
+      type: optType,
+      route: optRoute,
+      ...opt,
+    };
+  });
+
+  const relations = parseRelations(response);
 
   const textContent =
+    response?.answer ||
     response?.response ||
     response?.content ||
-    response?.answer ||
     response?.message ||
+    response?.text ||
     '';
 
   const { entities, cleanText } = parseEntitiesFromText(textContent);
@@ -116,6 +173,7 @@ export function parseEntityResponse(response: any): EntityParserResult {
   return {
     entities,
     options,
+    relations,
     isAmbiguous,
     cleanContent: cleanText,
     isRefusal,

@@ -2,150 +2,395 @@
 
 import React from "react";
 import Link from "next/link";
-import { Copy, ExternalLink, HelpCircle, ShieldAlert } from "lucide-react";
+import { Copy, ExternalLink, HelpCircle, Bot, User } from "lucide-react";
 import { Message } from "./types";
-import { DisambiguationOption } from "@/utils/entityParser";
+import { DisambiguationOption, Relation } from "@/utils/entityParser";
 import { getEntityRoute } from "@/utils/router";
 import { cn } from "@/lib/utils";
+import { RelationViewer } from "./RelationViewer";
 
 interface ChatMessageProps {
-  message: Message;
-  onCopy: (content: string) => void;
-  onOptionClick?: (option: DisambiguationOption) => void;
+    message: Message;
+    onCopy: (content: string) => void;
+    onOptionClick?: (option: DisambiguationOption) => void;
 }
 
 /**
- * Render message content and parse entity links like `ID: <uuid> | Type: '<type>'`
- * turning them into clickable links using dynamic entity routing.
+ * Komponen reusable untuk tombol pilihan & link detail entitas
  */
-function renderMessageContent(content: string) {
-  const entityRegex = /ID:\s*([a-zA-Z0-9_-]+)\s*\|\s*Type:\s*['"]?([a-zA-Z0-9_-]+)['"]?/gi;
+function OptionChip({
+    option,
+    displayLabel,
+    onOptionClick,
+}: {
+    option: DisambiguationOption;
+    displayLabel?: string;
+    onOptionClick?: (option: DisambiguationOption) => void;
+}) {
+    const optType = (option.type || "").toLowerCase();
+    const targetRoute =
+        option.route ||
+        (option.id && optType
+            ? getEntityRoute(optType, String(option.id))
+            : null);
 
-  const parts: React.ReactNode[] = [];
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
+    const text = displayLabel || option.label;
 
-  while ((match = entityRegex.exec(content)) !== null) {
-    const matchIndex = match.index;
-    if (matchIndex > lastIndex) {
-      parts.push(content.substring(lastIndex, matchIndex));
-    }
-
-    const id = match[1];
-    const type = match[2].toLowerCase();
-    const route = getEntityRoute(type, id);
-
-    parts.push(
-      <Link
-        key={`${id}-${matchIndex}`}
-        href={route}
-        className="inline-flex items-center gap-1 mx-1 px-2 py-0.5 rounded-md bg-[#D9F6B1]/40 hover:bg-[#D9F6B1] text-[#2C2C2D] font-medium transition-colors text-xs border border-[#D9F6B1]"
-      >
-        <span className="capitalize">{type}</span>
-        <ExternalLink className="h-3 w-3" />
-      </Link>
+    return (
+        <div className="inline-flex items-center rounded-lg border border-[#EAEAE6] bg-[#FAFAF8] shadow-xs hover:border-[#D9F6B1] transition-all overflow-hidden">
+            <button
+                type="button"
+                onClick={() => onOptionClick?.(option)}
+                className="px-2.5 py-1.5 text-xs text-[#2C2C2D] hover:bg-[#D9F6B1]/25 transition-colors text-left font-medium cursor-pointer"
+                title={`Tanyakan: ${option.label}`}
+            >
+                {text}
+            </button>
+            {targetRoute && (
+                <Link
+                    href={targetRoute}
+                    className="px-2 py-1.5 text-[#535353] hover:text-[#2C2C2D] hover:bg-[#D9F6B1]/40 border-l border-[#EAEAE6] transition-colors flex items-center justify-center"
+                    title="Lihat halaman detail entitas"
+                >
+                    <ExternalLink className="h-3 w-3" />
+                </Link>
+            )}
+        </div>
     );
-
-    lastIndex = matchIndex + match[0].length;
-  }
-
-  if (lastIndex < content.length) {
-    parts.push(content.substring(lastIndex));
-  }
-
-  return parts.length > 0 ? parts : content;
 }
 
-export function ChatMessage({ message, onCopy, onOptionClick }: ChatMessageProps) {
-  const isUser = message.role === "user";
-  const isRefusal = Boolean(message.isRefusal);
+/**
+ * Format markdown inline: **bold**, *italic*, dan `code`
+ */
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+    const tokenRegex = /(\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`)/g;
+    const nodes: React.ReactNode[] = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
 
-  return (
-    <div
-      className={cn(
-        "flex w-full max-w-[90%] flex-col",
-        isUser ? "ml-auto" : "mr-auto"
-      )}
-    >
-      <div
-        className={cn(
-          "rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm",
-          isUser
-            ? "bg-[#2C2C2D] text-white"
-            : isRefusal
-            ? "bg-[#FFFBEB] text-[#78350F] border border-[#FDE68A]" // Warning/info style for domain guardrails
-            : "bg-white text-[#2C2C2D] border border-[#EAEAE6]"
-        )}
-      >
-        {/* Guardrail header banner if refusal detected */}
-        {isRefusal && !isUser && (
-          <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-[#FDE68A] text-xs font-semibold text-[#92400E]">
-            <ShieldAlert className="h-3.5 w-3.5 text-[#B45309]" />
-            <span>Di Luar Cakupan Banten Bali</span>
-          </div>
-        )}
+    while ((match = tokenRegex.exec(text)) !== null) {
+        const matchIndex = match.index;
+        if (matchIndex > lastIndex) {
+            nodes.push(text.substring(lastIndex, matchIndex));
+        }
 
-        <div>{renderMessageContent(message.content)}</div>
+        if (match[2]) {
+            nodes.push(
+                <strong
+                    key={`bold-${matchIndex}`}
+                    className="font-semibold text-[#1F2937]"
+                >
+                    {match[2]}
+                </strong>,
+            );
+        } else if (match[3]) {
+            nodes.push(
+                <em key={`italic-${matchIndex}`} className="italic">
+                    {match[3]}
+                </em>,
+            );
+        } else if (match[4]) {
+            nodes.push(
+                <code
+                    key={`code-${matchIndex}`}
+                    className="px-1 py-0.5 rounded bg-[#F3F4F6] text-xs font-mono text-[#1F2937]"
+                >
+                    {match[4]}
+                </code>,
+            );
+        }
 
-        {/* Options / Disambiguation Cards */}
-        {message.options && message.options.length > 0 && (
-          <div className="mt-3 pt-3 border-t border-[#EAEAE6]/60">
-            <div className="flex items-center gap-1.5 mb-2 text-xs font-semibold text-[#535353]">
-              <HelpCircle className="h-3.5 w-3.5 text-[#2C2C2D]" />
-              <span>{message.isAmbiguous ? "Maksud Anda:" : "Pilihan Terkait:"}</span>
+        lastIndex = matchIndex + match[0].length;
+    }
+
+    if (lastIndex < text.length) {
+        nodes.push(text.substring(lastIndex));
+    }
+
+    return nodes.length > 0 ? nodes : [text];
+}
+
+/**
+ * Render baris teks, bullet list, dan numbered list
+ */
+function formatLineElement(
+    line: string,
+    keyPrefix: string,
+    options?: DisambiguationOption[],
+    onOptionClick?: (option: DisambiguationOption) => void,
+    matchedOptionIds?: Set<string>,
+): React.ReactNode {
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+        return <div key={`${keyPrefix}-blank`} className="h-1.5" />;
+    }
+
+    // Bullet item (*, -, •)
+    const bulletMatch = trimmed.match(/^[*•-]\s+(.+)$/);
+    if (bulletMatch) {
+        const bulletText = bulletMatch[1].trim();
+        const normalizedBullet = bulletText.replace(/\*\*/g, "").toLowerCase();
+
+        // Cek apakah bullet ini mewakili salah satu option
+        const matchedOption = options?.find((opt) => {
+            const optLabel = (opt.label || "").toLowerCase().trim();
+            return (
+                optLabel &&
+                (normalizedBullet === optLabel ||
+                    normalizedBullet.startsWith(optLabel) ||
+                    optLabel.startsWith(normalizedBullet))
+            );
+        });
+
+        if (matchedOption) {
+            if (matchedOption.id) {
+                matchedOptionIds?.add(String(matchedOption.id));
+            }
+            return (
+                <div key={`${keyPrefix}-opt-bullet`} className="my-1.5">
+                    <OptionChip
+                        option={matchedOption}
+                        displayLabel={bulletText.replace(/\*\*/g, "")}
+                        onOptionClick={onOptionClick}
+                    />
+                </div>
+            );
+        }
+
+        return (
+            <div
+                key={`${keyPrefix}-bullet`}
+                className="flex items-start gap-2 ml-1 my-1"
+            >
+                <span className="text-[#2C2C2D] font-bold select-none">•</span>
+                <span className="flex-1 leading-relaxed">
+                    {renderInlineMarkdown(bulletText)}
+                </span>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {message.options.map((option, idx) => {
-                const targetRoute =
-                  option.route ||
-                  (option.id && option.type ? getEntityRoute(option.type, option.id) : null);
+        );
+    }
 
-                return (
-                  <div
-                    key={idx}
-                    className="inline-flex items-center rounded-lg border border-[#EAEAE6] bg-[#FAFAF8] shadow-sm hover:border-[#D9F6B1] transition-all overflow-hidden"
-                  >
-                    <button
-                      onClick={() => onOptionClick?.(option)}
-                      className="px-2.5 py-1.5 text-xs text-[#2C2C2D] hover:bg-[#D9F6B1]/20 transition-colors text-left font-medium"
-                      title={`Tanyakan: ${option.label}`}
-                    >
-                      {option.label}
-                    </button>
-                    {targetRoute && (
-                      <Link
-                        href={targetRoute}
-                        className="px-2 py-1.5 text-[#535353] hover:text-[#2C2C2D] hover:bg-[#D9F6B1]/30 border-l border-[#EAEAE6] transition-colors"
-                        title="Lihat halaman detail entitas"
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                      </Link>
+    // Numbered item (1. item)
+    const numberMatch = trimmed.match(/^(\d+\.)\s+(.+)$/);
+    if (numberMatch) {
+        return (
+            <div
+                key={`${keyPrefix}-num`}
+                className="flex items-start gap-2 ml-1 my-1"
+            >
+                <span className="font-semibold text-[#535353] select-none text-xs mt-0.5">
+                    {numberMatch[1]}
+                </span>
+                <span className="flex-1 leading-relaxed">
+                    {renderInlineMarkdown(numberMatch[2])}
+                </span>
+            </div>
+        );
+    }
+
+    // Paragraf biasa (hindari pemecahan kalimat agresif yang memotong singkatan)
+    return (
+        <p key={`${keyPrefix}-p`} className="mb-2 last:mb-0 leading-relaxed">
+            {renderInlineMarkdown(trimmed)}
+        </p>
+    );
+}
+
+export function ChatMessage({
+    message,
+    onCopy,
+    onOptionClick,
+}: ChatMessageProps) {
+    const isUser = message.role === "user";
+
+    // Lacak option yang sudah dirender sebagai pengganti bullet agar tidak dobel di bawah
+    const inlineMatchedOptionIds = new Set<string>();
+
+    const renderBotContent = () => {
+        const entityRegex =
+            /ID:\s*([a-zA-Z0-9_-]+)\s*\|\s*Type:\s*['"]?([a-zA-Z0-9_-]+)['"]?/gi;
+
+        const segments: {
+            type: "text" | "entity";
+            text?: string;
+            entityType?: string;
+            id?: string;
+        }[] = [];
+
+        let lastIndex = 0;
+        let match: RegExpExecArray | null;
+
+        while ((match = entityRegex.exec(message.content)) !== null) {
+            if (match.index > lastIndex) {
+                segments.push({
+                    type: "text",
+                    text: message.content.substring(lastIndex, match.index),
+                });
+            }
+            segments.push({
+                type: "entity",
+                id: match[1],
+                entityType: match[2].toLowerCase(),
+            });
+            lastIndex = match.index + match[0].length;
+        }
+
+        if (lastIndex < message.content.length) {
+            segments.push({
+                type: "text",
+                text: message.content.substring(lastIndex),
+            });
+        }
+
+        return (
+            <div className="space-y-1">
+                {segments.map((seg, idx) => {
+                    if (seg.type === "entity" && seg.id && seg.entityType) {
+                        const route = getEntityRoute(seg.entityType, seg.id);
+                        return (
+                            <Link
+                                key={`ent-${idx}`}
+                                href={route}
+                                className="inline-flex items-center gap-1 mx-1 px-2 py-0.5 rounded-md bg-[#D9F6B1]/40 hover:bg-[#D9F6B1] text-[#2C2C2D] font-medium transition-colors text-xs border border-[#D9F6B1]"
+                            >
+                                <span className="capitalize">
+                                    {seg.entityType}
+                                </span>
+                                <ExternalLink className="h-3 w-3" />
+                            </Link>
+                        );
+                    }
+
+                    const lines = (seg.text || "").split("\n");
+                    return (
+                        <div key={`txt-${idx}`}>
+                            {lines.map((line, lineIdx) =>
+                                formatLineElement(
+                                    line,
+                                    `seg-${idx}-l-${lineIdx}`,
+                                    message.options,
+                                    onOptionClick,
+                                    inlineMatchedOptionIds,
+                                ),
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+        );
+    };
+
+    const renderedBody = isUser ? (
+        <span className="whitespace-pre-wrap">{message.content}</span>
+    ) : (
+        renderBotContent()
+    );
+
+    // Hanya tampilkan di panel bawah jika option belum dirender inline di atas
+    const remainingOptions = (message.options || []).filter(
+        (opt) => !opt.id || !inlineMatchedOptionIds.has(String(opt.id)),
+    );
+
+    return (
+        <div
+            className={cn(
+                "flex w-full items-start gap-2",
+                isUser ? "flex-row-reverse" : "flex-row",
+            )}
+        >
+            {/* Avatar */}
+            <div
+                className={cn(
+                    "flex h-7 w-7 sm:h-8 sm:w-8 flex-shrink-0 items-center justify-center rounded-full mt-1",
+                    isUser
+                        ? "bg-[#2C2C2D] text-white"
+                        : "bg-[#D9F6B1] text-[#2C2C2D]",
+                )}
+            >
+                {isUser ? (
+                    <User className="h-4 w-4" />
+                ) : (
+                    <Bot className="h-4 w-4" />
+                )}
+            </div>
+
+            {/* Bubble & Metadata */}
+            <div
+                className={cn(
+                    "flex max-w-[85%] flex-col",
+                    isUser ? "items-end" : "items-start",
+                )}
+            >
+                <div
+                    className={cn(
+                        "rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm w-full",
+                        isUser
+                            ? "bg-[#2C2C2D] text-white rounded-tr-sm"
+                            : "bg-white text-[#2C2C2D] border border-[#EAEAE6] rounded-tl-sm",
                     )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
+                >
+                    <div>{renderedBody}</div>
 
-      <div className="flex justify-end gap-1 mt-1">
-        {!isUser && (
-          <button
-            onClick={() => onCopy(message.content)}
-            className="text-[10px] text-[#535353]/60 hover:text-[#535353] transition-colors"
-            title="Salin jawaban"
-          >
-            <Copy className="h-3 w-3" />
-          </button>
-        )}
-        <span className="text-[10px] text-[#535353]/40">
-          {message.timestamp.toLocaleTimeString("id-ID", {
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        </span>
-      </div>
-    </div>
-  );
+                    {/* Section Relasi: Bahan & Komponen Terkait */}
+                    {!isUser && message.relations && message.relations.length > 0 && (
+                        <RelationViewer
+                            relations={message.relations}
+                            onItemClick={(item) =>
+                                onOptionClick?.({
+                                    id: item.id,
+                                    label: item.name,
+                                    type: item.type as any,
+                                })
+                            }
+                        />
+                    )}
+
+                    {/* Panel Options / Disambiguation */}
+                    {!isUser && remainingOptions.length > 0 && (
+                        <div className="mt-3 pt-3 border-t border-[#EAEAE6]/80 w-full">
+                            <div className="flex items-center gap-1.5 mb-2 text-xs font-semibold text-[#535353]">
+                                <HelpCircle className="h-3.5 w-3.5 text-[#2C2C2D]" />
+                                <span>
+                                    {message.isAmbiguous
+                                        ? "Mungkin Relevan:"
+                                        : "Pilihan Terkait:"}
+                                </span>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                {remainingOptions.map((option, idx) => (
+                                    <OptionChip
+                                        key={option.id || idx}
+                                        option={option}
+                                        onOptionClick={onOptionClick}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* Timestamp & Copy Button */}
+                <div className="flex items-center gap-1.5 mt-1 px-1">
+                    {!isUser && (
+                        <button
+                            type="button"
+                            onClick={() => onCopy(message.content)}
+                            className="text-[10px] text-[#535353]/60 hover:text-[#535353] transition-colors cursor-pointer"
+                            title="Salin jawaban"
+                            aria-label="Salin jawaban"
+                        >
+                            <Copy className="h-3 w-3" />
+                        </button>
+                    )}
+                    <span className="text-[10px] text-[#535353]/40">
+                        {message.timestamp.toLocaleTimeString("id-ID", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                        })}
+                    </span>
+                </div>
+            </div>
+        </div>
+    );
 }
