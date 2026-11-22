@@ -124,10 +124,21 @@ export default function ExplorePage() {
         }
     };
 
+    // Helper untuk mengabaikan awalan "Banten" saat pengelompokan huruf & pengurutan
+    const getSortableName = (item: ExploreItem) => {
+        const trimmed = item.name.trim();
+        if (item.category === "banten") {
+            const stripped = trimmed.replace(/^banten\s+/i, "");
+            return stripped || trimmed;
+        }
+        return trimmed;
+    };
+
     const groupedItems = useMemo(() => {
         const groups: Record<string, ExploreItem[]> = {};
         for (const item of items) {
-            const firstChar = item.name.trim().charAt(0).toUpperCase();
+            const sortableName = getSortableName(item);
+            const firstChar = sortableName.charAt(0).toUpperCase();
             const letter = /[A-Z]/.test(firstChar) ? firstChar : "#";
             if (!groups[letter]) groups[letter] = [];
             groups[letter].push(item);

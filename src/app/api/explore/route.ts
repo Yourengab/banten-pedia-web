@@ -52,10 +52,37 @@ export async function GET(request: NextRequest) {
     if (letterParam && letterParam.trim() !== "") {
       const letter = letterParam.trim().toUpperCase();
       if (letter === "#") {
-        // Items not starting with A-Z
-        query = query.not("name", "ilike", "A%").not("name", "ilike", "B%").not("name", "ilike", "C%").not("name", "ilike", "D%").not("name", "ilike", "E%").not("name", "ilike", "F%").not("name", "ilike", "G%").not("name", "ilike", "H%").not("name", "ilike", "I%").not("name", "ilike", "J%").not("name", "ilike", "K%").not("name", "ilike", "L%").not("name", "ilike", "M%").not("name", "ilike", "N%").not("name", "ilike", "O%").not("name", "ilike", "P%").not("name", "ilike", "Q%").not("name", "ilike", "R%").not("name", "ilike", "S%").not("name", "ilike", "T%").not("name", "ilike", "U%").not("name", "ilike", "V%").not("name", "ilike", "W%").not("name", "ilike", "X%").not("name", "ilike", "Y%").not("name", "ilike", "Z%");
+        // Items not starting with A-Z, considering prefix 'Banten '
+        query = query
+          .not("name", "ilike", "A%")
+          .not("name", "ilike", "B%")
+          .not("name", "ilike", "C%")
+          .not("name", "ilike", "D%")
+          .not("name", "ilike", "E%")
+          .not("name", "ilike", "F%")
+          .not("name", "ilike", "G%")
+          .not("name", "ilike", "H%")
+          .not("name", "ilike", "I%")
+          .not("name", "ilike", "J%")
+          .not("name", "ilike", "K%")
+          .not("name", "ilike", "L%")
+          .not("name", "ilike", "M%")
+          .not("name", "ilike", "N%")
+          .not("name", "ilike", "O%")
+          .not("name", "ilike", "P%")
+          .not("name", "ilike", "Q%")
+          .not("name", "ilike", "R%")
+          .not("name", "ilike", "S%")
+          .not("name", "ilike", "T%")
+          .not("name", "ilike", "U%")
+          .not("name", "ilike", "V%")
+          .not("name", "ilike", "W%")
+          .not("name", "ilike", "X%")
+          .not("name", "ilike", "Y%")
+          .not("name", "ilike", "Z%");
       } else {
-        query = query.ilike("name", `${letter}%`);
+        // Match both normal starting letter AND names prefixed with "Banten [Letter]"
+        query = query.or(`name.ilike.${letter}%,and(type.eq.banten,name.ilike.Banten ${letter}%)`);
       }
     }
 
