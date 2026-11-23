@@ -81,7 +81,6 @@ export const chatService = {
             throw new Error(errorMessage);
         }
         const data = await res.json();
-        console.log("[chatService.sendMessage] Response from backend:", data);
         return data;
     },
 

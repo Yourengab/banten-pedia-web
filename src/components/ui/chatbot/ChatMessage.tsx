@@ -214,60 +214,108 @@ export function ChatMessage({
     const inlineMatchedOptionIds = new Set<string>();
 
     const renderBotContent = () => {
-        const entityRegex =
-            /ID:\s*([a-zA-Z0-9_-]+)\s*\|\s*Type:\s*['"]?([a-zA-Z0-9_-]+)['"]?/gi;
+        // ── Step 1: Pre-process bullet lines containing entity markers ──
+        // "• Name (ID: uuid | Type: 'type')"  →  \x01Name\x02uuid\x02type\x01
+        let processed = message.content.replace(
+            /^[•*\-]\s+(.+?)\s*\(\s*ID:\s*([a-zA-Z0-9_-]+)\s*\|\s*Type:\s*['"]?([a-zA-Z0-9_-]+)['"]?\s*\)/gm,
+            (_full, name, id, type) =>
+                `\x01${name.trim()}\x02${id}\x02${type.toLowerCase()}\x01`,
+        );
 
+        // ── Step 2: Handle remaining inline entity markers (not in bullets) ──
+        // "Name (ID: uuid | Type: 'type')"  →  \x00Name\x02uuid\x02type\x00
+        processed = processed.replace(
+            /([^\n\x01\x02(]+?)\s*\(\s*ID:\s*([a-zA-Z0-9_-]+)\s*\|\s*Type:\s*['"]?([a-zA-Z0-9_-]+)['"]?\s*\)/g,
+            (_full, name, id, type) =>
+                `\x00${name.trim()}\x02${id}\x02${type.toLowerCase()}\x00`,
+        );
+
+        // ── Step 3: Split into typed segments ──
+        const tokenRegex = /(\x01[^\x01]+\x01|\x00[^\x00]+\x00)/g;
         const segments: {
-            type: "text" | "entity";
+            type: "text" | "bullet-entity" | "inline-entity";
             text?: string;
-            entityType?: string;
+            name?: string;
             id?: string;
+            entityType?: string;
         }[] = [];
 
         let lastIndex = 0;
         let match: RegExpExecArray | null;
 
-        while ((match = entityRegex.exec(message.content)) !== null) {
+        while ((match = tokenRegex.exec(processed)) !== null) {
             if (match.index > lastIndex) {
                 segments.push({
                     type: "text",
-                    text: message.content.substring(lastIndex, match.index),
+                    text: processed.substring(lastIndex, match.index),
                 });
             }
+            const isBullet = match[0].startsWith("\x01");
+            const inner = match[0].slice(1, -1);
+            const [name, id, entityType] = inner.split("\x02");
             segments.push({
-                type: "entity",
-                id: match[1],
-                entityType: match[2].toLowerCase(),
+                type: isBullet ? "bullet-entity" : "inline-entity",
+                name,
+                id,
+                entityType,
             });
             lastIndex = match.index + match[0].length;
         }
 
-        if (lastIndex < message.content.length) {
-            segments.push({
-                type: "text",
-                text: message.content.substring(lastIndex),
-            });
+        if (lastIndex < processed.length) {
+            segments.push({ type: "text", text: processed.substring(lastIndex) });
         }
 
         return (
             <div className="space-y-1">
                 {segments.map((seg, idx) => {
-                    if (seg.type === "entity" && seg.id && seg.entityType) {
+                    // ── Bullet entity: render as OptionChip (button + detail link) ──
+                    if (seg.type === "bullet-entity" && seg.id && seg.entityType) {
+                        const route = getEntityRoute(seg.entityType, seg.id);
+                        const fallbackOpt: DisambiguationOption = {
+                            id: seg.id,
+                            label: seg.name || seg.entityType,
+                            type: seg.entityType as any,
+                            route,
+                        };
+                        const matchedOption =
+                            message.options?.find(
+                                (o) => String(o.id) === seg.id,
+                            ) ?? fallbackOpt;
+                        if (matchedOption.id) {
+                            inlineMatchedOptionIds.add(String(matchedOption.id));
+                        }
+                        return (
+                            <div key={`bent-${idx}`} className="my-1.5">
+                                <OptionChip
+                                    option={matchedOption}
+                                    displayLabel={seg.name}
+                                    onOptionClick={onOptionClick}
+                                />
+                            </div>
+                        );
+                    }
+
+                    // ── Inline entity: render as a named link chip ──
+                    if (
+                        seg.type === "inline-entity" &&
+                        seg.id &&
+                        seg.entityType
+                    ) {
                         const route = getEntityRoute(seg.entityType, seg.id);
                         return (
                             <Link
-                                key={`ent-${idx}`}
+                                key={`ient-${idx}`}
                                 href={route}
-                                className="inline-flex items-center gap-1 mx-1 px-2 py-0.5 rounded-md bg-[#D9F6B1]/40 hover:bg-[#D9F6B1] text-[#2C2C2D] font-medium transition-colors text-xs border border-[#D9F6B1]"
+                                className="inline-flex items-center gap-1 mx-1 px-2.5 py-1 rounded-lg bg-[#D9F6B1]/40 hover:bg-[#D9F6B1] text-[#2C2C2D] font-medium transition-colors text-xs border border-[#D9F6B1]"
                             >
-                                <span className="capitalize">
-                                    {seg.entityType}
-                                </span>
+                                <span>{seg.name || seg.entityType}</span>
                                 <ExternalLink className="h-3 w-3" />
                             </Link>
                         );
                     }
 
+                    // ── Plain text: render line-by-line with markdown ──
                     const lines = (seg.text || "").split("\n");
                     return (
                         <div key={`txt-${idx}`}>
@@ -286,7 +334,6 @@ export function ChatMessage({
             </div>
         );
     };
-
     const renderedBody = isUser ? (
         <span className="whitespace-pre-wrap">{message.content}</span>
     ) : (

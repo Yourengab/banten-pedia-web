@@ -272,9 +272,7 @@ export function Chatbot() {
                 queryText,
                 currentConversationId,
             );
-            console.log("[Chatbot] Raw backend response:", response);
             const parsed = parseEntityResponse(response);
-            console.log("[Chatbot] Parsed entity & options:", parsed);
 
             const realSessionId = response.session_id;
             const responseContent =
