@@ -1,7 +1,6 @@
 import { Relation } from "@/utils/entityParser";
 
-const BASE_URL =
-    process.env.NEXT_PUBLIC_CHAT_API_URL || "http://localhost:8000";
+const BASE_URL = process.env.RAG_BACKEND_URL;
 
 export interface ChatSession {
     id: string;
@@ -63,7 +62,10 @@ export const chatService = {
             let errorMessage = "Error sending message";
             try {
                 const errorData = await res.json();
-                console.error("[chatService.sendMessage] Backend error details:", errorData);
+                console.error(
+                    "[chatService.sendMessage] Backend error details:",
+                    errorData,
+                );
                 errorMessage =
                     errorData.message ||
                     (typeof errorData.detail === "string"
