@@ -130,16 +130,22 @@ function formatLineElement(
     const bulletMatch = trimmed.match(/^[*•-]\s+(.+)$/);
     if (bulletMatch) {
         const bulletText = bulletMatch[1].trim();
-        const normalizedBullet = bulletText.replace(/\*\*/g, "").toLowerCase();
+        const cleanBullet = bulletText.replace(/\*\*/g, "").toLowerCase().trim();
 
-        // Cek apakah bullet ini mewakili salah satu option
+        // Cek apakah bullet ini mewakili salah satu option:
+        // Catatan: di backend label bisa 'Kojong (komponen)' sedangkan di bullet teks 'Kojong'
         const matchedOption = options?.find((opt) => {
-            const optLabel = (opt.label || "").toLowerCase().trim();
+            const rawOptLabel = (opt.label || "").toLowerCase().trim();
+            // Hapus suffix tipe seperti '(komponen)', '(banten)', '(bahan)' dari label jika ada
+            const cleanOptLabel = rawOptLabel.replace(/\s*\((komponen|banten|bahan)\)\s*$/i, "").trim();
+            
             return (
-                optLabel &&
-                (normalizedBullet === optLabel ||
-                    normalizedBullet.startsWith(optLabel) ||
-                    optLabel.startsWith(normalizedBullet))
+                cleanOptLabel === cleanBullet ||
+                rawOptLabel === cleanBullet ||
+                cleanBullet.startsWith(cleanOptLabel) ||
+                cleanOptLabel.startsWith(cleanBullet) ||
+                cleanBullet.includes(cleanOptLabel) ||
+                cleanOptLabel.includes(cleanBullet)
             );
         });
 

@@ -81,26 +81,58 @@ export async function GET(request: NextRequest) {
           .not("name", "ilike", "Y%")
           .not("name", "ilike", "Z%");
       } else {
-        // Match both normal starting letter AND names prefixed with "Banten [Letter]"
-        query = query.or(`name.ilike.${letter}%,and(type.eq.banten,name.ilike.Banten ${letter}%)`);
+        // Match normal starting letter AND names prefixed with "Banten [Letter]", "Sesayut [Letter]", or "Banten Sesayut [Letter]"
+        query = query.or(
+          `name.ilike.${letter}%,and(type.eq.banten,name.ilike.Banten ${letter}%),and(type.eq.banten,name.ilike.Sesayut ${letter}%),and(type.eq.banten,name.ilike.Banten Sesayut ${letter}%)`
+        );
       }
     }
 
-    // Sort
-    if (sortParam === "name-desc") {
-      query = query.order("name", { ascending: false });
-    } else if (sortParam === "name-asc") {
-      query = query.order("name", { ascending: true });
+    // Fetch all matching records if doing alphabetical directory sorting, or paginate
+    // When sorting by name, we sort in-memory based on the cleaned name (ignoring "Banten" / "Sesayut" prefixes)
+    // so that pagination and alphabetical grouping stay 100% consistent across pages!
+    const isNameSort = sortParam === "name-asc" || sortParam === "name-desc";
+
+    let data: any[] | null = null;
+    let total = 0;
+
+    if (isNameSort) {
+      // Fetch all matching rows for current filters to sort consistently
+      const { data: allData, error } = await query;
+      if (error) throw error;
+
+      total = allData ? allData.length : 0;
+
+      const cleanSortName = (item: any) => {
+        let name = (item.name || "").trim();
+        if (item.type === "banten") {
+          name = name
+            .replace(/^banten\s+sesayut\s+/i, "")
+            .replace(/^banten\s+/i, "")
+            .replace(/^sesayut\s+/i, "");
+        }
+        return name || item.name || "";
+      };
+
+      const sorted = (allData || []).sort((a, b) => {
+        const nameA = cleanSortName(a);
+        const nameB = cleanSortName(b);
+        const cmp = nameA.localeCompare(nameB, "id", { sensitivity: "base" });
+        return sortParam === "name-desc" ? -cmp : cmp;
+      });
+
+      // Slice for pagination
+      data = sorted.slice(offset, offset + limit);
     } else {
+      // Default sorting by created_at with database-level pagination
       query = query.order("created_at", { ascending: false });
+      query = query.range(offset, offset + limit - 1);
+
+      const res = await query;
+      if (res.error) throw res.error;
+      data = res.data;
+      total = res.count || 0;
     }
-
-    // Pagination
-    query = query.range(offset, offset + limit - 1);
-
-    const { data, count, error } = await query;
-
-    if (error) throw error;
 
     const normalizedItems: ExploreItem[] = (data || []).map((item) => ({
       id: item.id,
@@ -111,7 +143,6 @@ export async function GET(request: NextRequest) {
       image: item.image_url,
     }));
 
-    const total = count || 0;
     const totalPages = Math.ceil(total / limit);
 
     return NextResponse.json({

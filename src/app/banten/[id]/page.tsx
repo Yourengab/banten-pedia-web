@@ -15,6 +15,8 @@ type BantenDetailResponse = {
     relasi: {
         komponen: Komponen[];
         bahan: Bahan[];
+        subBanten: Banten[];
+        bantenInduk: Banten[];
     };
 };
 
@@ -92,6 +94,12 @@ export default function BantenDetailPage() {
 
     const { banten, relasi } = data;
 
+    const hasNoRelations =
+        relasi.komponen.length === 0 &&
+        relasi.bahan.length === 0 &&
+        (!relasi.subBanten || relasi.subBanten.length === 0) &&
+        (!relasi.bantenInduk || relasi.bantenInduk.length === 0);
+
     return (
         <div className="min-h-screen bg-[#FAFAF8]">
             <Navbar />
@@ -151,65 +159,153 @@ export default function BantenDetailPage() {
                 </div>
 
                 {/* Relations */}
-                <div className="mt-16 space-y-12">
-                    {/* Komponen Penyusun */}
-                    {relasi.komponen.length > 0 && (
-                        <section>
-                            <div className="mb-6 flex items-center gap-2">
-                                <BookOpen className="h-5 w-5 text-[#2C2C2D]" />
-                                <h2 className="font-nanum-myeongjo text-2xl font-bold text-[#2C2C2D]">
-                                    Komponen Penyusun
-                                </h2>
+                <div className="mt-16 space-y-0">
+                    {/* ── Grup: BAGIAN DARI BANTEN ── */}
+                    {relasi.bantenInduk && relasi.bantenInduk.length > 0 && (
+                        <div className="rounded-2xl border border-[#EAEAE6] bg-white px-6 py-8 mb-6">
+                            {/* Group header */}
+                            <div className="flex items-center gap-3 mb-6">
+                                <span className="h-px flex-1 bg-[#EAEAE6]" />
+                                <span className="rounded-full bg-[#D9F6B1] px-4 py-1.5 font-outfit text-xs font-semibold uppercase tracking-widest text-[#2C2C2D]">
+                                    Bagian dari Banten Lain
+                                </span>
+                                <span className="h-px flex-1 bg-[#EAEAE6]" />
                             </div>
-                            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                                {relasi.komponen.map((komponen) => (
-                                    <RelatedItemCard
-                                        key={komponen.id}
-                                        id={komponen.id}
-                                        name={komponen.name}
-                                        description={komponen.description}
-                                        image={komponen.image}
-                                        category="komponen"
-                                    />
-                                ))}
-                            </div>
-                        </section>
-                    )}
 
-                    {/* Bahan yang Digunakan */}
-                    {relasi.bahan.length > 0 && (
-                        <section>
-                            <div className="mb-6 flex items-center gap-2">
-                                <BookOpen className="h-5 w-5 text-[#2C2C2D]" />
-                                <h2 className="font-nanum-myeongjo text-2xl font-bold text-[#2C2C2D]">
-                                    Bahan yang Digunakan
-                                </h2>
-                            </div>
-                            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                                {relasi.bahan.map((bahan) => (
-                                    <RelatedItemCard
-                                        key={bahan.id}
-                                        id={bahan.id}
-                                        name={bahan.name}
-                                        description={bahan.description}
-                                        image={bahan.image}
-                                        category="bahan"
-                                    />
-                                ))}
-                            </div>
-                        </section>
-                    )}
-
-                    {/* Empty state if no relations */}
-                    {relasi.komponen.length === 0 &&
-                        relasi.bahan.length === 0 && (
-                            <div className="rounded-xl border border-[#EAEAE6] bg-white p-8 text-center">
-                                <p className="font-outfit text-sm text-[#535353]">
-                                    Informasi relasi belum tersedia untuk banten
-                                    ini.
+                            {/* Bagian dari Banten (induk) */}
+                            <section>
+                                <div className="mb-2 flex items-center gap-2">
+                                    <BookOpen className="h-5 w-5 text-[#2C2C2D]" />
+                                    <h2 className="font-nanum-myeongjo text-2xl font-bold text-[#2C2C2D]">
+                                        Bagian dari Banten
+                                    </h2>
+                                </div>
+                                <p className="mb-6 font-outfit text-sm text-[#535353]">
+                                    Banten ini digunakan sebagai penyusun banten-banten berikut:
                                 </p>
+                                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                    {relasi.bantenInduk.map((b) => (
+                                        <RelatedItemCard
+                                            key={b.id}
+                                            id={b.id}
+                                            name={b.name}
+                                            description={b.description}
+                                            image={b.image}
+                                            category="banten"
+                                        />
+                                    ))}
+                                </div>
+                            </section>
+                        </div>
+                    )}
+
+                    {/* ── Grup: KOMPOSISI BANTEN INI ── */}
+                    {(
+                        (relasi.subBanten && relasi.subBanten.length > 0) ||
+                        relasi.komponen.length > 0 ||
+                        relasi.bahan.length > 0
+                    ) && (
+                        <div className="rounded-2xl border border-[#EAEAE6] bg-white px-6 py-8 space-y-10">
+                            {/* Group header */}
+                            <div className="flex items-center gap-3">
+                                <span className="h-px flex-1 bg-[#EAEAE6]" />
+                                <span className="rounded-full bg-[#2C2C2D] px-4 py-1.5 font-outfit text-xs font-semibold uppercase tracking-widest text-white">
+                                    Komposisi Banten Ini
+                                </span>
+                                <span className="h-px flex-1 bg-[#EAEAE6]" />
                             </div>
-                        )}
+
+                            {/* Banten Penyusun (sub-banten) */}
+                            {relasi.subBanten && relasi.subBanten.length > 0 && (
+                                <section>
+                                    <div className="mb-2 flex items-center gap-2">
+                                        <BookOpen className="h-5 w-5 text-[#2C2C2D]" />
+                                        <h2 className="font-nanum-myeongjo text-2xl font-bold text-[#2C2C2D]">
+                                            Banten Penyusun
+                                        </h2>
+                                    </div>
+                                    <p className="mb-6 font-outfit text-sm text-[#535353]">
+                                        Banten ini tersusun dari banten-banten berikut:
+                                    </p>
+                                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                        {relasi.subBanten.map((b) => (
+                                            <RelatedItemCard
+                                                key={b.id}
+                                                id={b.id}
+                                                name={b.name}
+                                                description={b.description}
+                                                image={b.image}
+                                                category="banten"
+                                            />
+                                        ))}
+                                    </div>
+                                </section>
+                            )}
+
+                            {/* Komponen Penyusun */}
+                            {relasi.komponen.length > 0 && (
+                                <section>
+                                    <div className="mb-2 flex items-center gap-2">
+                                        <BookOpen className="h-5 w-5 text-[#2C2C2D]" />
+                                        <h2 className="font-nanum-myeongjo text-2xl font-bold text-[#2C2C2D]">
+                                            Komponen Penyusun
+                                        </h2>
+                                    </div>
+                                    <p className="mb-6 font-outfit text-sm text-[#535353]">
+                                        Banten ini tersusun dari komponen-komponen berikut:
+                                    </p>
+                                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                        {relasi.komponen.map((komponen) => (
+                                            <RelatedItemCard
+                                                key={komponen.id}
+                                                id={komponen.id}
+                                                name={komponen.name}
+                                                description={komponen.description}
+                                                image={komponen.image}
+                                                category="komponen"
+                                            />
+                                        ))}
+                                    </div>
+                                </section>
+                            )}
+
+                            {/* Bahan yang Digunakan */}
+                            {relasi.bahan.length > 0 && (
+                                <section>
+                                    <div className="mb-2 flex items-center gap-2">
+                                        <BookOpen className="h-5 w-5 text-[#2C2C2D]" />
+                                        <h2 className="font-nanum-myeongjo text-2xl font-bold text-[#2C2C2D]">
+                                            Bahan yang Digunakan
+                                        </h2>
+                                    </div>
+                                    <p className="mb-6 font-outfit text-sm text-[#535353]">
+                                        Bahan-bahan yang digunakan dalam banten ini:
+                                    </p>
+                                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                        {relasi.bahan.map((bahan) => (
+                                            <RelatedItemCard
+                                                key={bahan.id}
+                                                id={bahan.id}
+                                                name={bahan.name}
+                                                description={bahan.description}
+                                                image={bahan.image}
+                                                category="bahan"
+                                            />
+                                        ))}
+                                    </div>
+                                </section>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Empty state */}
+                    {hasNoRelations && (
+                        <div className="rounded-xl border border-[#EAEAE6] bg-white p-8 text-center">
+                            <p className="font-outfit text-sm text-[#535353]">
+                                Informasi relasi belum tersedia untuk banten ini.
+                            </p>
+                        </div>
+                    )}
                 </div>
             </main>
 

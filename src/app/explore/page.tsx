@@ -124,12 +124,16 @@ export default function ExplorePage() {
         }
     };
 
-    // Helper untuk mengabaikan awalan "Banten" saat pengelompokan huruf & pengurutan
+    // Helper untuk mengabaikan awalan "Banten" dan "Sesayut" saat pengelompokan huruf & pengurutan
     const getSortableName = (item: ExploreItem) => {
-        const trimmed = item.name.trim();
+        let trimmed = item.name.trim();
         if (item.category === "banten") {
-            const stripped = trimmed.replace(/^banten\s+/i, "");
-            return stripped || trimmed;
+            // Hapus awalan "Banten", "Sesayut", atau kombinasi "Banten Sesayut"
+            trimmed = trimmed
+                .replace(/^banten\s+sesayut\s+/i, "")
+                .replace(/^banten\s+/i, "")
+                .replace(/^sesayut\s+/i, "");
+            return trimmed || item.name.trim();
         }
         return trimmed;
     };

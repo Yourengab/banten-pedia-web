@@ -20,6 +20,10 @@ const nanumMyeongjo = Nanum_Myeongjo({
 export const metadata: Metadata = {
   title: "Banten Pedia",
   description: "Banten Pedia Web Application",
+  icons: {
+    icon: "/images/home/logo.png",
+    apple: "/images/home/logo.png",
+  },
 };
 
 export default function RootLayout({
