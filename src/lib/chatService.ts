@@ -1,6 +1,7 @@
 import { Relation } from "@/utils/entityParser";
 
-const BASE_URL = process.env.RAG_BACKEND_URL;
+const BASE_URL =
+    process.env.NEXT_PUBLIC_RAG_BACKEND_URL || process.env.RAG_BACKEND_URL;
 
 export interface ChatSession {
     id: string;
