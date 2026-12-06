@@ -35,3 +35,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# docs
+fitur-assembly-playground-metanding
+
+# standalone prototype
+/playground-metanding
+/docs

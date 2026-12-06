@@ -12,17 +12,28 @@ import {
     Trash2,
     Image as ImageIcon,
     X,
+    Download,
 } from "lucide-react";
+import {
+    buildCsvContent,
+    downloadCsv,
+    ENTITY_SUMMARY_CSV_HEADERS,
+    ExportEntity,
+    ExportRelation,
+    formatEntitySummaryRows,
+} from "@/lib/csvExport";
 
 type EntityType = "bahan" | "komponen" | "banten";
 
 interface Entity {
     id: string;
     name: string;
+    normalized_name?: string | null;
     type: EntityType;
     description?: string;
     image_url?: string;
     created_at?: string;
+    updated_at?: string;
 }
 
 const ITEMS_PER_PAGE = 8;
@@ -70,6 +81,7 @@ export default function MainDashboard() {
     const [imageFile, setImageFile] = useState<File | null>(null);
     const [imagePreview, setImagePreview] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isExporting, setIsExporting] = useState(false);
 
     // --- Effects ---
     useEffect(() => {
@@ -199,6 +211,53 @@ export default function MainDashboard() {
         }
     };
 
+    const fetchAllRelations = async (): Promise<ExportRelation[]> => {
+        const pageSize = 1000;
+        const allRows: ExportRelation[] = [];
+        let from = 0;
+
+        while (true) {
+            const { data, error } = await supabase
+                .from("banten_relations")
+                .select("parent_id, child_id, notes")
+                .range(from, from + pageSize - 1);
+
+            if (error) throw error;
+            if (!data || data.length === 0) break;
+
+            allRows.push(...(data as ExportRelation[]));
+            if (data.length < pageSize) break;
+            from += pageSize;
+        }
+
+        return allRows;
+    };
+
+    const handleExportCsv = async () => {
+        if (filteredAndSortedEntities.length === 0) {
+            alert("Tidak ada data untuk di-export.");
+            return;
+        }
+
+        try {
+            setIsExporting(true);
+            const relations = await fetchAllRelations();
+            const rows = formatEntitySummaryRows(
+                filteredAndSortedEntities as ExportEntity[],
+                entities as ExportEntity[],
+                relations,
+            );
+            const csv = buildCsvContent(ENTITY_SUMMARY_CSV_HEADERS, rows);
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            downloadCsv(`bantenpedia-data-${dateStamp}.csv`, csv);
+        } catch (err: any) {
+            console.error("Error exporting CSV:", err);
+            alert(`Gagal mengexport CSV: ${err.message}`);
+        } finally {
+            setIsExporting(false);
+        }
+    };
+
     // --- Computed Props ---
     const filteredAndSortedEntities = useMemo(() => {
         return entities
@@ -288,13 +347,23 @@ export default function MainDashboard() {
                         Kelola data Banten, Komponen, dan Bahan dasar
                     </p>
                 </div>
-                <button
-                    onClick={() => handleOpenModal()}
-                    className="flex items-center gap-2 bg-[#2C2C2D] text-white px-5 py-2.5 rounded-xl text-sm font-outfit font-medium hover:bg-[#535353] transition shadow-sm whitespace-nowrap"
-                >
-                    <Plus className="w-4 h-4" />
-                    Tambah Item Baru
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                    <button
+                        onClick={handleExportCsv}
+                        disabled={loading || isExporting || filteredAndSortedEntities.length === 0}
+                        className="flex items-center gap-2 bg-white border border-[#EAEAE6] text-[#2C2C2D] px-4 py-2.5 rounded-xl text-sm font-outfit font-medium hover:bg-[#FAFAF8] transition shadow-sm whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        <Download className="w-4 h-4" />
+                        {isExporting ? "Mengexport..." : "Export CSV"}
+                    </button>
+                    <button
+                        onClick={() => handleOpenModal()}
+                        className="flex items-center gap-2 bg-[#2C2C2D] text-white px-5 py-2.5 rounded-xl text-sm font-outfit font-medium hover:bg-[#535353] transition shadow-sm whitespace-nowrap"
+                    >
+                        <Plus className="w-4 h-4" />
+                        Tambah Item Baru
+                    </button>
+                </div>
             </div>
 
             {/* Search & Sort Controls */}
